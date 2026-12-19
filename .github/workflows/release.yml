@@ -7,13 +7,24 @@ on:
    paths:
     - 'contrib/*.rockspec'
     - .github/workflows/release.yml
+
+permissions:
+  contents: read
   
+# Runs that release or deploy wait for each other instead of being cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   luarocks-upload:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: nvim-neorocks/luarocks-tag-release@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: nvim-neorocks/luarocks-tag-release@90f0d31e455dd05152cbc60991d0b7e9f8f0798a # v5.14.1
         env:
           LUAROCKS_API_KEY: ${{ secrets.LUAROCKS_API_KEY }}
         with:

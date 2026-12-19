@@ -5,26 +5,34 @@ on:
     - cron: "30 6 * * 6"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   update-lockfile:
     name: Update lockfile
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: master
 
-      - uses: actions/create-github-app-token@v2
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         id: app-token
         with:
           app-id: ${{ vars.TOKEN_ID }}
           private-key: ${{ secrets.TOKEN_PRIVATE_KEY }}
+          # create-pull-request pushes a branch and opens the pull request.
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Prepare
         env:
           NVIM_TAG: stable
         run: |
           wget https://github.com/josephburnett/jd/releases/download/v1.7.1/jd-amd64-linux
+          echo "4cdc29dee2f510de8fbaf8743b845a10198179dd19cbe935fba8814658a8ef92  jd-amd64-linux" | sha256sum --check
           mv jd-amd64-linux /tmp/jd
           chmod +x /tmp/jd
           bash scripts/ci-install.sh
@@ -33,16 +41,17 @@ jobs:
         env:
           SKIP_LOCKFILE_UPDATE_FOR_LANGS: "bp,devicetree,dhall,elm,enforce,git_config,nickel,rescript,rust,slint,sql,t32,templ,typespec,verilog,wit"
         run: |
+          set -o pipefail
           cp lockfile.json /tmp/old_lockfile.json
           nvim -l scripts/write-lockfile.lua
           # Pretty print
           cp lockfile.json /tmp/lockfile.json
           cat /tmp/lockfile.json | jq --sort-keys > lockfile.json
           UPDATED_PARSERS=$(/tmp/jd -f merge /tmp/old_lockfile.json lockfile.json | jq -r 'keys | join(", ")')
-          echo "UPDATED_PARSERS=$UPDATED_PARSERS" >> $GITHUB_ENV
+          echo "UPDATED_PARSERS=$UPDATED_PARSERS" >> "$GITHUB_ENV"
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
         with:
           token: ${{ steps.app-token.outputs.token }}
           sign-commits: true

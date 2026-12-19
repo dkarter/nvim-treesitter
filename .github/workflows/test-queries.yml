@@ -8,6 +8,9 @@ on:
     branches:
       - "master"
 
+permissions:
+  contents: read
+
 # Cancel any in-progress CI runs for a PR if it is updated
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
@@ -22,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-14]
+        os: [ubuntu-latest, windows-latest, macos-15]
         cc: [gcc, clang]
         nvim_tag: [v0.10.4]
         exclude:
@@ -30,7 +33,7 @@ jobs:
             cc: clang
             nvim_tag: v0.10.4
 
-          - os: macos-14
+          - os: macos-15
             cc: gcc
             nvim_tag: v0.10.4
 
@@ -49,14 +52,17 @@ jobs:
 
     name: Parser compilation
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       CC: ${{ matrix.cc }}
       NVIM: ${{ matrix.os == 'windows-latest' && 'nvim-win64\\bin\\nvim.exe' || 'nvim' }}
       ALLOWED_INSTALLATION_FAILURES: ${{ matrix.os == 'windows-latest' && 'rnoweb' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: tree-sitter/setup-action/cli@v1
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: tree-sitter/setup-action/cli@82b255ba7408ae2a2ec3f3a697ec211bff912f2a # v1
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
 
       - name: Install and prepare Neovim
         env:
@@ -66,12 +72,12 @@ jobs:
 
       - name: Setup Parsers Cache
         id: parsers-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ./parser/
             ~/AppData/Local/nvim/pack/nvim-treesitter/start/nvim-treesitter/parser/
-          key: parsers-${{ join(matrix.*, '-') }}-${{ hashFiles(
+          key: parsers-${{ matrix.os }}-${{ matrix.cc }}-${{ matrix.nvim_tag }}-${{ hashFiles(
             './lockfile.json',
             './lua/nvim-treesitter/install.lua',
             './lua/nvim-treesitter/parsers.lua',
@@ -82,7 +88,7 @@ jobs:
 
       - name: Post compile Windows
         if: runner.os == 'Windows'
-        run: cp -r ~/AppData/Local/nvim/pack/nvim-treesitter/start/nvim-treesitter/parser/* parser
+        run: cp -R ~/AppData/Local/nvim/pack/nvim-treesitter/start/nvim-treesitter/parser/* parser
 
       - name: Check query files
         run: $NVIM -l scripts/check-queries.lua
